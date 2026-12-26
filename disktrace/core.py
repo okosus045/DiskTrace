@@ -150,7 +150,17 @@ def scan(root,*,hash_limit=0,observe=False,cancel=lambda:False,max_entries=250_0
                         elif stat.S_ISREG(s.st_mode):
                             digest=None
                             if hash_limit and s.st_size<=hash_limit:
-                                try: digest=sha_file(file,s,cancel)
+                                try:
+                                    expected=s
+                                    if os.name=="nt":
+                                        # Windows DirEntry.stat reports zero dev/ino.
+                                        # Refresh full identity before opening; reject
+                                        # a changed type/size/mtime and reparse points.
+                                        expected=file.lstat()
+                                        if (reparse(expected) or not stat.S_ISREG(expected.st_mode)
+                                                or (expected.st_size,expected.st_mtime_ns)!=(s.st_size,s.st_mtime_ns)):
+                                            raise OSError("file changed before hashing")
+                                    digest=sha_file(file,expected,cancel)
                                 except OSError as exc: errors.append(f"{rel}: hash unavailable ({exc.errno or 'changed'})")
                             files[rel]=FileEntry(s.st_size,s.st_mtime_ns,digest)
                         else:
