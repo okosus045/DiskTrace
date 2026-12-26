@@ -54,3 +54,5 @@ python -m unittest discover -s tests -v
 ```
 
 Linux CLI/watch, synthetic and actual file differences tested. Windows and visual Tk startup not yet verified. MIT.
+
+**Windows compatibility fix:** SHA-256 file identity verification corrected for Windows DirEntry.stat; actual Windows 3.14 test run passed 19 tests with 2 POSIX-specific skips. Native Tk window construction passed; visible layout not yet inspected.
