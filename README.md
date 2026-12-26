@@ -1,58 +1,22 @@
-# DiskTrace
+# DiskTrace — native C++17
+[Русский](README.ru.md)
 
-**Preview 0.1.0** — [Download the complete source tree (ZIP)](DiskTrace-0.1.0-source.zip). Extract the archive before running the instructions below. The package includes tests and all nested files.
+Read-only snapshots of an explicitly selected local folder, comparison of logical file lengths, modification times, optional SHA-256, folder-level growth and uncertainty. No source changes, deletion, continuous filesystem tracing or invented writer attribution. Native Win32 desktop plus CLI.
 
+Linux: `g++ -std=c++17 -O2 -pthread src/main.cpp -o DiskTrace`
+CMake: `cmake -S . -B build && cmake --build build --config Release`
+MSVC: `cl /std:c++17 /EHsc /O2 /DUNICODE /D_UNICODE /DNOMINMAX src\main.cpp user32.lib gdi32.lib comdlg32.lib shell32.lib ole32.lib /Fe:DiskTrace.exe`
 
-A free, local-first folder-growth investigator. Select a folder, record a baseline, and see which file paths grow or shrink while apps are running. No deletion, automatic cleanup, network communication or admin rights.
+- `DiskTrace gui`: folder picker, baseline/compare-now/timed watch/cancel/export. Hash limit in MiB, watch seconds.
+- `DiskTrace snapshot chosen-folder before.json --hash-limit-mib 2`
+- `DiskTrace compare before.json after.json --output changes.json`
+- `DiskTrace watch chosen-folder --seconds 10 --output changes.json`
+- `DiskTrace --self-test`
 
-[Русский README](README.ru.md)
+Default metadata only; opt-in hashing up to selected file limit (0–1024 MiB), aggregate read budget 512 MiB per pass, identity/size/mtime rechecked before/after. 250k entry bound, 64 MiB snapshot/report bound; links/reparse points and unsupported names skipped, selected ancestors must be real dirs. Path checks are not a security guarantee against hostile concurrent relocations; choose genuinely local trusted folder. Logical byte lengths, hard-linked files may double count. Partial scans withhold uncertain additions/removals and net; snapshots are not atomic.
 
-**v0.1.0 preview.** This is a snapshot-based disk-growth tool, not a filesystem event driver. It never claims to know which process wrote an observed file.
+CLI Linux optional `--observe-handles`: bounded /proc FD metadata exact device/inode matches only, matching process comm and mode clues when available, no command lines or file contents. Hard-linked aliases and process races make this uncertain; not proof of writer identity. Windows handle observations explicitly unavailable in native port instead of invasive enumeration. Both modes retain unknown attribution. JSON contains root/path names, metadata and optional hashes or observed PIDs; private local data, review before sharing. Export outside measured folder, exclusive new file; no destructive cleanup. Existing schema-1 snapshot JSON supported within bounds; imports are data, never executed or used as paths to read. Linux synthetic SHA-256 vectors, folder fixture, comparisons and exclusive JSON passed. Windows x64 cross-build checked; actual GUI/Windows filesystem runtime untested. MIT.
 
-## Run
+**Native 0.2.0 migration**: the prior Python 0.1.0 implementation remains available for rollback. The new build does not use Python at runtime. Windows runtime and visual GUI testing remain unverified.
 
-Python 3.10+ and psutil. Tkinter is needed only for the native desktop GUI.
-
-```bash
-python -m pip install .
-disktrace gui
-```
-
-Without package installation:
-
-```bash
-python -m pip install -r requirements.txt
-python -m disktrace gui
-```
-
-Use **Choose folder**, then **Start watch** for cumulative growth relative to the baseline. Or click **Scan once** twice, before and after the activity. **Stop/cancel** stops scanning; no source files are modified. **Export report** saves JSON to a new file. Choosing a new folder clears the old baseline. Open handle clues and SHA-256 for files ≤1 MiB are optional.
-
-CLI mode:
-
-```bash
-python -m disktrace snapshot /path/to/folder before.json
-python -m disktrace snapshot /path/to/folder after.json
-python -m disktrace compare before.json after.json --output changes.json
-python -m disktrace watch /path/to/folder --seconds 10 --output growth.json
-```
-
-Optional `--hash-limit-mib 1` reads and hashes regular files up to 1 MiB; `--observe-handles` samples accessible process open-file information. Keep exported reports outside the monitored folder to avoid counting the reports as observed growth. Existing files are never overwritten.
-
-## Evidence and limits
-
-* Reports logical byte lengths (not actual allocation, sparse-file use, compression or quotas). Hard-linked paths may count twice.
-* Distinguishes added/removed/growing/shrinking files, modification-time changes and SHA-256 differences if both snapshots were hashed. Relative paths and root location appear in local JSON. Ordinary scans only read metadata; optional hashing reads file contents for SHA and may update access times.
-* Explicitly skips symlinks/reparse points (including junctions), devices and named pipes; caps scans at 250,000 entries. Errors and incomplete coverage are surfaced. A path missing from an incomplete snapshot is not confidently counted as deleted.
-* May correlate an open or writable handle when observed at a snapshot. Windows may not expose handle mode, protected processes and short-lived handles can be missed. **An open handle does not establish a writer.** All growth attribution is unknown in this version. No kernel-level monitoring, event tracing or file content capture.
-* A directory tree may change during scanning: snapshots are not atomic and the tool does not defend against an adversarial tree concurrently replacing parent directories. Scan only trusted folders. Stop is cooperative between filesystem/process operations; an OS call can still block temporarily.
-* Review reports before sharing; root/path names, processes and timestamps may be private. No automatic uploads.
-
-## Test
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-Linux CLI/watch, synthetic and actual file differences tested. Windows and visual Tk startup not yet verified. MIT.
-
-**Windows compatibility fix:** SHA-256 file identity verification corrected for Windows DirEntry.stat; actual Windows 3.14 test run passed 19 tests with 2 POSIX-specific skips. Native Tk window construction passed; visible layout not yet inspected.
+[Native 0.2.0 source archive](DiskTrace-0.2.0-native-source.zip)
